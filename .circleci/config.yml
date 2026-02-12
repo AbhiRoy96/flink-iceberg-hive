@@ -1,0 +1,181 @@
+version: 2.1
+orbs:
+  slack: circleci/slack@6.1.2
+workflows:
+  build-image:
+    jobs:
+      - build:
+          context: ghcr-config
+          filters:
+            branches:
+              only:
+                - main
+            tags:
+              only: /.*/
+
+jobs:
+  build:
+    docker:
+      - image: cimg/base:2023.06
+    steps:
+      - checkout
+      - setup_remote_docker:
+          docker_layer_caching: true
+      - run:
+          name: "Login to GHCR"
+          command: echo $password | docker login ghcr.io --username $username --password-stdin
+      - slack/notify:
+          event: fail
+          mentions: '@EngineeringTeam'
+          template: basic_fail_1
+      - slack/notify:
+          event: pass
+          template: success_tagged_deploy_1
+
+      - run:
+          name: "Build Docker Image"
+          command: |
+            IMAGE=ghcr.io/abhiroy96/flink-iceberg-hive
+
+            if [ -n "$CIRCLE_TAG" ]; then
+              echo "Release build detected: $CIRCLE_TAG"
+              docker build -t $IMAGE:$CIRCLE_TAG ./flink
+              docker tag $IMAGE:$CIRCLE_TAG $IMAGE:latest
+            else
+              echo "Main Branch build detected: mainline-$CIRCLE_SHA1"
+              docker build -t $IMAGE:mainline-$CIRCLE_SHA1 ./flink
+            fi
+      - slack/notify:
+          event: fail
+          mentions: '@EngineeringTeam'
+          template: basic_fail_1
+      - slack/notify:
+          event: pass
+          template: success_tagged_deploy_1
+
+      - run:
+          name: "Push Docker Image to GHCR"
+          command: |
+            IMAGE=ghcr.io/abhiroy96/flink-iceberg-hive
+
+            if [ -n "$CIRCLE_TAG" ]; then
+              docker push $IMAGE:$CIRCLE_TAG
+              docker push $IMAGE:latest
+            else
+              docker push $IMAGE:mainline-$CIRCLE_SHA1
+            fi
+      - slack/notify:
+          event: fail
+          mentions: '@EngineeringTeam'
+          template: basic_fail_1
+      - slack/notify:
+          event: pass
+          template: success_tagged_deploy_1
+
+      - run:
+          name: Create GitHub Release
+          command: |
+            if [ -z "$CIRCLE_TAG" ]; then
+              echo "Not a tag build, skipping release"
+              exit 0
+            fi
+
+            sudo apt-get update
+            sudo apt-get install -y gh
+
+            echo "$password" | gh auth login --with-token
+
+            DATE=$(date -u +'%Y-%m-%d')
+
+            gh release create "$CIRCLE_TAG" \
+              --title "Release $CIRCLE_TAG" \
+              --notes "
+            🚀 **New release published** 
+            
+            **Docker image**
+            
+            \`\`\`bash
+              ghcr.io/abhiroy96/flink-iceberg-hive:$CIRCLE_TAG
+            \`\`\`
+
+            **Pull image**
+            \`\`\`bash
+              docker pull ghcr.io/abhiroy96/flink-iceberg-hive:$CIRCLE_TAG
+            \`\`\`
+
+            Published on $DATE" || echo "Release already exists"
+      - slack/notify:
+          event: fail
+          mentions: '@EngineeringTeam'
+          template: basic_fail_1
+      - slack/notify:
+          event: pass
+          template: success_tagged_deploy_1
+
+      - run:
+          name: Update README with latest release
+          command: |
+            if [ -z "$CIRCLE_TAG" ]; then
+              echo "Not a tag build, skipping README update"
+              exit 0
+            fi
+
+            # Checkout main branch to commit changes
+            git fetch origin main
+            git checkout main
+
+            DATE=$(date -u +'%Y-%m-%d')
+            IMAGE="ghcr.io/abhiroy96/flink-iceberg-hive:$CIRCLE_TAG"
+
+            awk -v tag="$CIRCLE_TAG" -v image="$IMAGE" -v date="$DATE" '
+            BEGIN {found=0}
+            /^## Latest Release/ {
+              print;
+              getline;
+              print "";
+              print "- **Version:** " tag;
+              print "- **Docker Image:** `" image "`";
+              print "- **Released:** " date;
+              found=1;
+              next
+            }
+            !found {print}
+            ' README.md > README.tmp
+
+            mv README.tmp README.md
+      - slack/notify:
+          event: fail
+          mentions: '@EngineeringTeam'
+          template: basic_fail_1
+      - slack/notify:
+          event: pass
+          template: success_tagged_deploy_1
+
+      - run:
+          name: Commit README update
+          command: |
+            if [ -z "$CIRCLE_TAG" ]; then
+              exit 0
+            fi
+
+            git config user.name "circleci"
+            git config user.email "circleci@users.noreply.github.com"
+
+            # Check if there are changes
+            if git diff --quiet README.md; then
+              echo "No changes to commit"
+              exit 0
+            fi
+
+            git add README.md
+            git commit -m "docs: announce release $CIRCLE_TAG"
+            
+            # Use GitHub token for authentication
+            git push https://${password}@github.com/abhiroy96/flink-iceberg-hive.git main
+      - slack/notify:
+          event: fail
+          mentions: '@EngineeringTeam'
+          template: basic_fail_1
+      - slack/notify:
+          event: pass
+          template: success_tagged_deploy_1

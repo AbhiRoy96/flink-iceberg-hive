@@ -1,3 +1,9 @@
+![License](https://img.shields.io/github/license/AbhiRoy96/flink-iceberg-hive)
+![Last Commit](https://img.shields.io/github/last-commit/AbhiRoy96/flink-iceberg-hive)
+![Release](https://img.shields.io/github/v/release/AbhiRoy96/flink-iceberg-hive)
+![Contributions](https://img.shields.io/badge/contributions-welcome-brightgreen)
+![Dependabot](https://img.shields.io/badge/dependabot-enabled-brightgreen)
+
 # Apache Flink + Apache Iceberg + Hive Metastore
 
 This repository provides a complete local development environment for working with **Apache Flink**, **Apache Iceberg**, and **Hive Metastore**. It uses **MinIO** as an S3-compatible object storage for the Iceberg warehouse.
