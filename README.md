@@ -1,3 +1,4 @@
+[![CircleCI](https://dl.circleci.com/status-badge/img/gh/AbhiRoy96/flink-iceberg-hive/tree/main.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/gh/AbhiRoy96/flink-iceberg-hive/tree/main)
 ![License](https://img.shields.io/github/license/AbhiRoy96/flink-iceberg-hive)
 ![Last Commit](https://img.shields.io/github/last-commit/AbhiRoy96/flink-iceberg-hive)
 ![Release](https://img.shields.io/github/v/release/AbhiRoy96/flink-iceberg-hive)
