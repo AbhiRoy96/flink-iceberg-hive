@@ -1,4 +1,5 @@
 FROM flink:1.20.3-scala_2.12-java17
+LABEL org.opencontainers.image.source https://github.com/AbhiRoy96/flink-iceberg-hive
 
 WORKDIR /opt/flink
 
